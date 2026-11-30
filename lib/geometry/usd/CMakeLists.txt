@@ -49,7 +49,7 @@ target_link_libraries(${component}
 
 # these libraries are required by USD, but we don't
 # currently have a USD config with the dependencies linked
-        Python::Module
+        $<TARGET_NAME_IF_EXISTS:Python::Module>
         Boost::headers
         TBB::tbb)
 

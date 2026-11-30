@@ -10,6 +10,7 @@
 #include <moonray/rendering/geom/ProceduralLeaf.h>
 #include <moonray/rendering/shading/ShadingUtil.h>
 #include <scene_rdl2/common/platform/Platform.h>
+#include <scene_rdl2/common/platform/StringHash.h>
 #include <scene_rdl2/scene/rdl2/rdl2.h>
 
 #include <pxr/usd/sdf/path.h>
@@ -223,14 +224,17 @@ addScatterTag(const scene_rdl2::rdl2::Geometry *rdlGeometry,
     if (generateContext.requestAttribute(moonray::shading::StandardAttributes::sScatterTag)) {
         // Seed with geometry name so each primitive has a unique random
         // distribution associated with its curves
-        std::ranlux24 generator(std::hash<std::string>{}(rdlGeometry->getName()));
-        std::uniform_real_distribution<float> distribution(0.0f, 1.0f);
+        // Portable on purpose: std::hash and std::uniform_real_distribution are implementation-
+        // defined, ranlux24 is not. float(draw) / 2^24 is exactly what libstdc++'s
+        // uniform_real_distribution<float>(0, 1) returns for a 24-bit ranlux24 draw, so Linux
+        // output is unchanged and Windows matches it.
+        std::ranlux24 generator(scene_rdl2::util::portableStringHash(rdlGeometry->getName()));
 
         // add per curve scatter tag
         std::vector<float> scatterTag;
         scatterTag.reserve(curvesCount);
         for (size_t curveIdx = 0; curveIdx < curvesCount; ++curveIdx) {
-            scatterTag.emplace_back(distribution(generator));
+            scatterTag.emplace_back(float(generator() - std::ranlux24::min()) / 16777216.0f);
         }
         // scatter_tag added to primitive attributes table (separate from AbcCurves attributes)
         primitiveAttributeTable.addAttribute(moonray::shading::StandardAttributes::sScatterTag,

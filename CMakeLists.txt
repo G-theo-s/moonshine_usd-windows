@@ -57,7 +57,12 @@ endif()
 # ================================================
 # Find dependencies
 # ================================================
-find_package(Python REQUIRED COMPONENTS Interpreter Development)
+# Python + Boost.Python are only linked because a Python-enabled USD needs them and its config
+# does not say so; a USD built without Python support (PXR_ENABLE_PYTHON_SUPPORT=OFF) needs neither
+option(${PROJECT_NAME_UPPER}_USD_PYTHON "USD was built with Python support: link Python and Boost.Python" ON)
+if (${PROJECT_NAME_UPPER}_USD_PYTHON)
+    find_package(Python REQUIRED COMPONENTS Interpreter Development)
+endif()
 
 # the DWA installation of pxrConfig.cmake lives in
 # the usd_imaging Rez package. To work correctly, it
@@ -72,7 +77,11 @@ endif()
 # so we need to pull the in explicitly
 find_package(TBB REQUIRED)
 set(BUILD_SHARED_LIBS ON)
-find_package(Boost REQUIRED COMPONENTS "${BOOST_PYTHON_COMPONENT_NAME}")
+if (${PROJECT_NAME_UPPER}_USD_PYTHON)
+    find_package(Boost REQUIRED COMPONENTS "${BOOST_PYTHON_COMPONENT_NAME}")
+else()
+    find_package(Boost REQUIRED)
+endif()
 if("${PROJECT_NAME}" STREQUAL "${CMAKE_PROJECT_NAME}")
     find_package(Moonshine REQUIRED)
     find_package(Moonray REQUIRED)
@@ -113,7 +122,7 @@ endif()
 
 # Create include/${PACKAGE_NAME} link in the build directory for generated headers.
 file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/include)
-file(CREATE_LINK ../lib ${PROJECT_BINARY_DIR}/include/${PACKAGE_NAME} SYMBOLIC)
+omr_create_dir_link(../lib ${PROJECT_BINARY_DIR}/include/${PACKAGE_NAME})
 
 include(${PROJECT_NAME}CompileDefinitions)
 include(${PROJECT_NAME}CompileFeatures)
